@@ -1,278 +1,201 @@
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
-
 plugins {
-    id("com.android.application") version "8.1.0" apply false
-    id("com.android.library") version "8.1.0" apply false
-    id("org.jetbrains.kotlin.android") version "1.9.0" apply false
-    id("org.jetbrains.kotlin.kapt") version "1.9.0" apply false
-    id("com.google.dagger.hilt.android") version "2.48" apply false
-    id("com.google.gms.google-services") version "4.3.15" apply false
-    id("com.google.firebase.crashlytics") version "2.9.9" apply false
-    id("com.google.firebase.firebase-perf") version "1.4.2" apply false
-    id("org.jetbrains.kotlin.plugin.serialization") version "1.9.0" apply false
-    id("com.diffplug.spotless") version "6.19.0" apply false
-    id("com.github.ben-manes.versions") version "0.47.0" apply false
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("kotlin-kapt")
+    id("com.google.dagger.hilt.android")
+    id("kotlinx-serialization")
+    id("com.google.devtools.ksp")
 }
 
-buildscript {
-    repositories {
-        google()
-        mavenCentral()
-        gradlePluginPortal()
-    }
-    
-    dependencies {
-        classpath("com.android.tools.build:gradle:8.1.0")
-        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.0")
-        classpath("com.google.dagger:hilt-android-gradle-plugin:2.48")
-        classpath("com.google.gms:google-services:4.3.15")
-        classpath("com.google.firebase:firebase-crashlytics-gradle:2.9.9")
-        classpath("com.google.firebase:firebase-perf-gradle:1.4.2")
-        classpath("androidx.navigation:navigation-safe-args-gradle-plugin:2.7.0")
-        classpath("com.diffplug.spotless:spotless-plugin-gradle:6.19.0")
-        classpath("com.github.ben-manes:gradle-versions-plugin:0.47.0")
-    }
-}
+android {
+    namespace = "com.localmusicplayer"
+    compileSdk = Versions.compileSdk
 
-allprojects {
-    repositories {
-        google()
-        mavenCentral()
-        maven { url = uri("https://jitpack.io") }
-        maven { url = uri("https://oss.sonatype.org/content/repositories/snapshots") }
+    defaultConfig {
+        applicationId = "com.localmusicplayer"
+        minSdk = Versions.minSdk
+        targetSdk = Versions.targetSdk
+        versionCode = Versions.versionCode
+        versionName = Versions.versionName
+
+        testInstrumentationRunner = "com.localmusicplayer.CustomTestRunner"
+        vectorDrawables {
+            useSupportLibrary = true
+        }
+        
+        // 支持多语言
+        resourceConfigurations.addAll(listOf("en", "zh", "zh-rCN", "zh-rTW"))
+        
+        // 启用向量绘图
+        vectorDrawables.useSupportLibrary = true
+        
+        // 构建配置字段
+        buildConfigField("String", "APP_NAME", "\"Local Music Player\"")
+        buildConfigField("String", "WEBDAV_SCHEMA_VERSION", "\"1.0\"")
     }
-    
-    tasks.withType<KotlinCompile> {
-        kotlinOptions {
-            jvmTarget = JavaVersion.VERSION_17.toString()
-            freeCompilerArgs = listOf(
-                "-opt-in=kotlin.RequiresOptIn",
-                "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi",
-                "-opt-in=kotlinx.coroutines.FlowPreview",
-                "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
-                "-opt-in=androidx.compose.foundation.ExperimentalFoundationApi",
-                "-opt-in=androidx.compose.animation.ExperimentalAnimationApi"
+
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-DEBUG"
+            isDebuggable = true
+            isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
             )
+            signingConfig = signingConfigs.getByName("debug")
+        }
+        
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            // 发布签名配置应在环境变量中设置
+            // signingConfig = signingConfigs.getByName("release")
         }
     }
     
-    // 配置所有模块的通用设置
-    afterEvaluate {
-        if (plugins.hasPlugin("com.android.application") || plugins.hasPlugin("com.android.library")) {
-            configure<com.android.build.gradle.BaseExtension> {
-                compileSdkVersion(34)
-                
-                defaultConfig {
-                    minSdk = 21
-                    targetSdk = 34
-                    
-                    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-                    
-                    vectorDrawables {
-                        useSupportLibrary = true
-                    }
-                }
-                
-                compileOptions {
-                    sourceCompatibility = JavaVersion.VERSION_17
-                    targetCompatibility = JavaVersion.VERSION_17
-                    isCoreLibraryDesugaringEnabled = true
-                }
-                
-                buildTypes {
-                    getByName("debug") {
-                        isMinifyEnabled = false
-                        isShrinkResources = false
-                        proguardFiles(
-                            getDefaultProguardFile("proguard-android-optimize.txt"),
-                            "proguard-rules.pro"
-                        )
-                        isDebuggable = true
-                        isTestCoverageEnabled = true
-                    }
-                    
-                    getByName("release") {
-                        isMinifyEnabled = true
-                        isShrinkResources = true
-                        proguardFiles(
-                            getDefaultProguardFile("proguard-android-optimize.txt"),
-                            "proguard-rules.pro"
-                        )
-                        isDebuggable = false
-                        isTestCoverageEnabled = false
-                    }
-                }
-                
-                buildFeatures {
-                    viewBinding = true
-                    buildConfig = true
-                    compose = true
-                }
-                
-                composeOptions {
-                    kotlinCompilerExtensionVersion = "1.5.1"
-                }
-                
-                packaging {
-                    resources {
-                        excludes += "/META-INF/{AL2.0,LGPL2.1}"
-                        excludes += "/META-INF/*.kotlin_module"
-                        excludes += "/META-INF/*.version"
-                        excludes += "/META-INF/services/*"
-                        excludes += "**/*.proto"
-                        excludes += "**/*.version"
-                    }
-                }
-                
-                testOptions {
-                    unitTests {
-                        isIncludeAndroidResources = true
-                        isReturnDefaultValues = true
-                    }
-                }
-                
-                lint {
-                    abortOnError = true
-                    warningsAsErrors = true
-                    checkDependencies = true
-                    disable += listOf(
-                        "ObsoleteLintCustomCheck",
-                        "GradleDependency",
-                        "UnusedResources"
-                    )
-                }
-            }
+    // 构建变体配置
+    flavorDimensions += "environment"
+    productFlavors {
+        create("development") {
+            dimension = "environment"
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-DEV"
+            buildConfigField("boolean", "IS_DEVELOPMENT", "true")
+        }
+        
+        create("production") {
+            dimension = "environment"
+            buildConfigField("boolean", "IS_DEVELOPMENT", "false")
         }
     }
-}
 
-tasks {
-    register("clean", Delete::class) {
-        delete(rootProject.buildDir)
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
     }
     
-    register("checkCodeStyle") {
-        dependsOn("spotlessCheck")
-    }
-    
-    register("formatCode") {
-        dependsOn("spotlessApply")
-    }
-}
-
-// 应用代码质量插件
-apply(plugin = "com.diffplug.spotless")
-apply(plugin = "com.github.ben-manes.versions")
-
-spotless {
-    kotlin {
-        target("**/*.kt")
-        targetExclude("**/build/**", "**/.gradle/**")
-        
-        ktlint("0.48.2")
-            .editorConfigOverride(
-                mapOf(
-                    "indent_size" to "4",
-                    "continuation_indent_size" to "4",
-                    "max_line_length" to "120",
-                    "disabled_rules" to "no-wildcard-imports"
-                )
-            )
-        
-        licenseHeader(
-            """|/*
-               | * Copyright (c) ${'$'}YEAR Local Music Player. All rights reserved.
-               | */
-               |
-               |""".trimMargin()
-        )
-        
-        trimTrailingWhitespace()
-        endWithNewline()
-    }
-    
-    kotlinGradle {
-        target("**/*.gradle.kts")
-        targetExclude("**/build/**", "**/.gradle/**")
-        
-        ktlint("0.48.2")
-        
-        trimTrailingWhitespace()
-        endWithNewline()
-    }
-    
-    format("xml") {
-        target("**/*.xml")
-        targetExclude("**/build/**", "**/.gradle/**")
-        
-        trimTrailingWhitespace()
-        endWithNewline()
-        indentWithSpaces(4)
-    }
-}
-
-// 依赖版本管理
-dependencyUpdates {
-    checkForGradleUpdate = true
-    outputDir = "build/dependencyUpdates"
-    reportfileName = "report"
-    
-    rejectVersionIf {
-        isNonStable(candidate.version) && !isNonStable(currentVersion)
-    }
-}
-
-fun isNonStable(version: String): Boolean {
-    val stableKeyword = listOf("RELEASE", "FINAL", "GA").any { version.uppercase().contains(it) }
-    val regex = "^[0-9,.v-]+(-r)?$".toRegex()
-    val isStable = stableKeyword || regex.matches(version)
-    return !isStable
-}
-
-// 性能监控
-buildScan {
-    termsOfServiceUrl = "https://gradle.com/terms-of-service"
-    termsOfServiceAgree = "yes"
-    
-    publishAlways()
-    
-    tag(if (System.getenv("CI").isNullOrEmpty()) "local" else "ci")
-    tag(System.getProperty("os.name"))
-}
-
-// 自定义任务
-tasks.register("generateVersionFile") {
-    doLast {
-        val versionFile = file("$projectDir/version.properties")
-        val versionCode = System.getenv("VERSION_CODE") ?: "1"
-        val versionName = System.getenv("VERSION_NAME") ?: "1.0.0"
-        val buildTime = System.currentTimeMillis()
-        
-        versionFile.writeText(
-            """
-            |versionCode=$versionCode
-            |versionName=$versionName
-            |buildTime=$buildTime
-            |gitSha=${'$'}{System.getenv("GIT_SHA") ?: ""}
-            |buildType=${'$'}{System.getenv("BUILD_TYPE") ?: "debug"}
-            """.trimMargin()
+    kotlinOptions {
+        jvmTarget = "17"
+        freeCompilerArgs = listOf(
+            "-opt-in=kotlin.RequiresOptIn",
+            "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi",
+            "-opt-in=kotlinx.coroutines.FlowPreview",
+            "-opt-in=androidx.compose.animation.ExperimentalAnimationApi",
+            "-opt-in=androidx.compose.foundation.ExperimentalFoundationApi",
+            "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
+            "-opt-in=androidx.compose.ui.ExperimentalComposeUiApi",
+            "-Xcontext-receivers"
         )
     }
+    
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    
+    composeOptions {
+        kotlinCompilerExtensionVersion = "1.5.4"
+    }
+    
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "META-INF/gradle/incremental.annotation.processors"
+            excludes += "META-INF/LICENSE.md"
+            excludes += "META-INF/LICENSE-notice.md"
+        }
+    }
+    
+    // 实验性功能
+    buildFeatures {
+        viewBinding = true
+        dataBinding = true
+    }
+    
+    // 命名空间
+    androidResources {
+        generateLocaleConfig = true
+    }
 }
 
-tasks.register("checkDependencies") {
-    doLast {
-        val dependencies = mutableSetOf<String>()
-        
-        allprojects {
-            configurations.forEach { configuration ->
-                configuration.dependencies.forEach { dependency ->
-                    dependencies.add("${dependency.group}:${dependency.name}:${dependency.version}")
-                }
-            }
-        }
-        
-        println("Total dependencies: ${dependencies.size}")
-        dependencies.sorted().forEach { println(it) }
-    }
+dependencies {
+    // AndroidX Core
+    implementation(Libraries.coreKtx)
+    implementation(Libraries.lifecycleRuntime)
+    implementation(Libraries.lifecycleViewModel)
+    implementation(Libraries.lifecycleViewModelCompose)
+    implementation(Libraries.activityCompose)
+    
+    // Compose
+    implementation(platform(Libraries.composeBom))
+    implementation(Libraries.composeUi)
+    implementation(Libraries.composeGraphics)
+    implementation(Libraries.composeUiTooling)
+    implementation(Libraries.composeUiToolingPreview)
+    implementation(Libraries.composeMaterial3)
+    implementation(Libraries.composeMaterialIcons)
+    implementation(Libraries.composeNavigation)
+    
+    // Room
+    implementation(Libraries.roomRuntime)
+    implementation(Libraries.roomKtx)
+    ksp(Libraries.roomCompiler)
+    
+    // DataStore
+    implementation(Libraries.datastore)
+    
+    // Media
+    implementation(Libraries.media3)
+    implementation(Libraries.media3Ui)
+    implementation(Libraries.media3Session)
+    
+    // Google
+    implementation(Libraries.material3)
+    implementation(Libraries.hiltAndroid)
+    kapt(Libraries.hiltCompiler)
+    implementation(Libraries.hiltNavigationCompose)
+    
+    // Network
+    implementation(Libraries.retrofit)
+    implementation(Libraries.retrofitSerialization)
+    implementation(Libraries.okhttp)
+    implementation(Libraries.okhttpLogging)
+    implementation(Libraries.serialization)
+    implementation(Libraries.webdav)
+    
+    // Image Loading
+    implementation(Libraries.coil)
+    
+    // Logging
+    implementation(Libraries.timber)
+    
+    // Testing
+    testImplementation(Libraries.junit)
+    testImplementation(Libraries.mockk)
+    testImplementation(Libraries.coroutinesTest)
+    testImplementation(Libraries.roomTest)
+    androidTestImplementation(Libraries.testExt)
+    androidTestImplementation(Libraries.espresso)
+    androidTestImplementation(Libraries.composeTest)
+    androidTestImplementation(Libraries.mockkAndroid)
+    androidTestImplementation(Libraries.hiltAndroid)
+    kaptAndroidTest(Libraries.hiltCompiler)
+    
+    // Java 8+ API 反糖化支持
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.3")
+    
+    // 本地测试运行器
+    androidTestImplementation("androidx.test:runner:1.5.2")
+}
+
+// 允许引用生成代码
+kapt {
+    correctErrorTypes = true
 }
